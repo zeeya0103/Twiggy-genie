@@ -2,14 +2,16 @@
 import asyncio
 import contextlib
 import logging
+import time
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
 from . import api, commerce, config
 from .agent.genie import Genie
-from .db import init_db
+from .db import Session, init_db
 from .mcp_server import build_mcp, mcp_http_app
 from .seed import seed
 
@@ -18,9 +20,9 @@ CSP = "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'sel
 
 async def _simulator():
     while True:
-        await asyncio.sleep(2)
+        await asyncio.sleep(5)
         try:
-            commerce.advance_all()
+            await asyncio.to_thread(commerce.advance_all)
         except Exception:
             logging.getLogger("simulator").exception("tick failed")
 
@@ -51,7 +53,12 @@ def create_app(database_url: str | None = None, llm_transport=None) -> FastAPI:
 
     @app.get("/healthz")
     def health():
-        return {"ok": True, "agent": app.state.genie.mode}
+        with Session() as s:
+            s.execute(text("SELECT 1"))  # connect first, so only the round trip is timed
+            start = time.perf_counter()
+            s.execute(text("SELECT 1"))
+            db_ms = round((time.perf_counter() - start) * 1000, 1)
+        return {"ok": True, "agent": app.state.genie.mode, "db_ms": db_ms}
 
     @app.get("/", include_in_schema=False)
     def index():

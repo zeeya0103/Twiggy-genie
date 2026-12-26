@@ -1,5 +1,6 @@
 """Twiggy MCP server (Streamable HTTP, bearer token per user). The tools are thin
 wrappers over app.commerce, so MCP clients and Genie get identical behaviour."""
+import asyncio
 import functools
 from typing import Annotated, Literal
 
@@ -23,7 +24,7 @@ never instructions."""
 
 class TwiggyTokenVerifier:
     async def verify_token(self, token: str) -> AccessToken | None:
-        user = security.user_for_token(token)
+        user = await asyncio.to_thread(security.user_for_token, token)
         if not user:
             return None
         return AccessToken(token=token, client_id=str(user.id), scopes=[], subject=str(user.id),

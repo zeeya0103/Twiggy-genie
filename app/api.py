@@ -227,16 +227,16 @@ def cancel(order_id: str, user: User = Depends(current_user)):
 async def events(request: Request, user: User = Depends(current_user)):
     """Server-sent events: pushes each order status change."""
     async def stream():
-        seen = {o.order_id: o.status for o in commerce.list_orders(user.id)}
+        seen = {o.order_id: o.status for o in await asyncio.to_thread(commerce.list_orders, user.id)}
         ticks = 0
-        while not await request.is_disconnected() and ticks < 600:
-            await asyncio.sleep(1.5)
+        while not await request.is_disconnected() and ticks < 300:
+            await asyncio.sleep(3)
             ticks += 1
-            for o in commerce.list_orders(user.id, 5):
+            for o in await asyncio.to_thread(commerce.list_orders, user.id, 5):
                 if seen.get(o.order_id) != o.status:
                     seen[o.order_id] = o.status
                     yield f"data: {o.model_dump_json()}\n\n"
-            if ticks % 10 == 0:
+            if ticks % 5 == 0:
                 yield ": keep-alive\n\n"
     return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
