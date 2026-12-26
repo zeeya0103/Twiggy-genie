@@ -8,7 +8,7 @@ Order food from any MCP-capable assistant, or from Twiggy's own chat.
 
 All three run as one service.
 
-**Live demo:** ADD-YOUR-RENDER-URL (MCP endpoint: `ADD-YOUR-RENDER-URL/mcp`)
+**Live demo:** https://twiggy-genie-ffkk.onrender.com (MCP endpoint: `https://twiggy-genie-ffkk.onrender.com/mcp`)
 
 ## Run it
 
