@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genie · Twiggy</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">🧞 Genie <small>by Twiggy</small></div>
+  <nav id="nav" hidden>
+    <span id="who"></span>
+    <button data-open="profile">Profile</button>
+    <button data-open="mcp">MCP token</button>
+    <button id="reset">New chat</button>
+    <button id="logout">Log out</button>
+  </nav>
+</header>
+
+<main id="auth">
+  <form id="auth-form" class="card">
+    <h1 id="auth-title">Log in</h1>
+    <label>Email <input name="email" type="email" required autocomplete="email"></label>
+    <label>Password <input name="password" type="password" required minlength="8" autocomplete="current-password"></label>
+    <div id="signup-fields" hidden></div>
+    <p class="error" id="auth-error" role="alert"></p>
+    <button class="primary">Continue</button>
+    <button type="button" id="auth-toggle" class="link">New here? Create an account</button>
+  </form>
+</main>
+
+<template id="profile-fields">
+  <label>Name <input name="name" maxlength="100"></label>
+  <label>City <select name="city"></select></label>
+  <label>Delivery address <input name="address" maxlength="300" placeholder="Flat, street, area"></label>
+  <label>Diet
+    <select name="diet">
+      <option value="nonveg">Non-veg</option><option value="eggetarian">Eggetarian</option>
+      <option value="veg">Vegetarian</option><option value="jain">Jain</option>
+    </select>
+  </label>
+  <fieldset><legend>Allergens</legend><div class="chips" data-allergens></div></fieldset>
+  <label>Default budget (₹) <input name="budget" type="number" min="50" value="500" required></label>
+  <button type="button" data-locate class="link">Use my current location</button>
+  <input type="hidden" name="lat"><input type="hidden" name="lng">
+</template>
+
+<main id="app" hidden>
+  <section class="chat">
+    <div id="log" aria-live="polite"></div>
+    <div id="ideas" class="chips"></div>
+    <form id="composer">
+      <button type="button" id="mic" title="Speak your order" aria-label="Speak your order">🎤</button>
+      <input id="text" placeholder="Try: something spicy under ₹300 in 30 minutes, no peanuts" autocomplete="off" maxlength="1000">
+      <label class="speak"><input type="checkbox" id="speak"> Read replies</label>
+      <button class="primary">Send</button>
+    </form>
+  </section>
+  <aside>
+    <div class="card"><h2>Cart</h2><div id="cart"></div></div>
+    <div class="card"><h2>Orders</h2><div id="orders"></div></div>
+  </aside>
+</main>
+
+<dialog id="profile"><form id="profile-form"><h2>Profile</h2><div></div><p class="error"></p>
+  <button class="primary">Save</button> <button type="button" data-close>Close</button></form></dialog>
+<dialog id="mcp"><h2>Connect another assistant</h2>
+  <p>MCP URL</p><code id="mcp-url"></code>
+  <p>Bearer token (keep it private; logging out revokes it)</p><code id="mcp-token"></code>
+  <p><button data-close>Close</button></p></dialog>
+<script src="/static/app.js"></script>
+</body>
+</html>
