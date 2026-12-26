@@ -3,6 +3,7 @@ services:
     name: twiggy-genie
     runtime: docker
     plan: free
+    region: singapore
     healthCheckPath: /healthz
     envVars:
       - key: DATABASE_URL   # Neon or Supabase connection string (free disks are wiped on restart)
