@@ -2,6 +2,7 @@
 (Groq, Gemini, OpenRouter, ...)."""
 import asyncio
 import json
+import logging
 import re
 
 import httpx
@@ -106,6 +107,9 @@ class LLMPlanner:
                     if not line.startswith("data:") or line.strip() == "data: [DONE]":
                         continue
                     chunk = json.loads(line[5:])
+                    if chunk.get("error"):  # providers can fail after the stream has started
+                        out["error"] = json.dumps(chunk["error"])[:500]
+                        continue
                     usage = chunk.get("usage") or (chunk.get("x_groq") or {}).get("usage")
                     if usage:
                         self.turn.tokens_in += usage.get("prompt_tokens", 0)
@@ -129,12 +133,21 @@ class LLMPlanner:
     async def run(self, text: str, system_values: dict) -> str:
         messages = [{"role": "system", "content": SYSTEM.format(**system_values)}, *self.turn.state["history"][-12:],
                     {"role": "user", "content": text}]
-        said = ""
+        said, empty = "", 0
         async with httpx.AsyncClient(timeout=60, transport=self.transport) as client:
             for _ in range(8):
-                out = {"content": "", "calls": {}}
+                out = {"content": "", "calls": {}, "error": ""}
                 await self._complete(client, messages, out)
                 said += out["content"]
+                if not out["calls"] and not out["content"].strip():
+                    # Never show the user a blank answer: tell the model and try again.
+                    logging.getLogger("genie").warning("Empty model reply: %s", out["error"] or "no detail given")
+                    empty += 1
+                    if empty > 2:
+                        break
+                    messages.append({"role": "system", "content": "Your last response was empty or had an invalid "
+                                     "tool call. Use only the listed tools and parameters, or answer in plain text."})
+                    continue
                 if not out["calls"]:
                     return said
                 calls = [{"id": c["id"] or f"call_{i}", "type": "function", **c["extra"],
@@ -150,4 +163,7 @@ class LLMPlanner:
                     except json.JSONDecodeError:
                         content = "Arguments were not valid JSON."
                     messages.append({"role": "tool", "tool_call_id": call["id"], "content": content})
-        return said or "I couldn't finish that. Could you rephrase?"
+        if not said.strip():  # only streamed text reaches the screen
+            said = "I couldn't finish that. Could you rephrase?"
+            await self.turn.emit({"type": "text", "delta": said})
+        return said

@@ -248,6 +248,8 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=40, help="number of sample intents")
     parser.add_argument("--rules", action="store_true", help="evaluate the built-in agent, no LLM")
     parser.add_argument("--fresh", action="store_true", help="discard saved LLM progress (use after changing code)")
+    parser.add_argument("--no-extra", action="store_true", help="skip the extra scenarios")
+    parser.add_argument("--retry-failed", action="store_true", help="run saved failures again (after a code change)")
     args = parser.parse_args()
     if args.rules:
         config.LLM_API_KEY = ""
@@ -263,18 +265,24 @@ def main() -> None:
         if data["model"] == config.LLM_MODEL:
             saved = data["rows"]
 
+    # An old failure stays in the report until a new result actually replaces it.
+    retry = {k for k, v in saved.items() if not v["passed"]} if args.retry_failed else set()
     stopped = False
     # Windows keeps the SQLite file locked while connections are open.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         app = create_app(f"sqlite:///{tmp}/eval.db")
         with TestClient(app) as client:
             jobs = [(f"intent-{i['id']}", lambda i=i: judge(client, i)) for i in intents]
-            jobs += [(f"extra-{name}", job) for name, job in extra_scenarios(client)]
+            if not args.no_extra:
+                jobs += [(f"extra-{name}", job) for name, job in extra_scenarios(client)]
             for number, (key, job) in enumerate(jobs, 1):
-                if key in saved or stopped:
+                if (key in saved and key not in retry) or stopped:
                     continue
                 try:
-                    saved[key] = job()
+                    row = job()
+                    if key in retry:
+                        row["rerun"] = True
+                    saved[key] = row
                 except LLMUnavailable:
                     stopped = True
                     print(f"Stopped at {key}: the LLM is unavailable (see the warning above).")
@@ -292,6 +300,9 @@ def main() -> None:
     failed = [r for r in rows + extra if not r["passed"]]
     agent = f"LLM ({config.LLM_MODEL})" if llm else "built-in rule planner (no LLM)"
     partial = f" PARTIAL RUN: {len(rows)} of {len(intents)} sample intents completed." if len(rows) < len(intents) else ""
+    reran = sum(1 for r in rows + extra if r.get("rerun"))
+    if reran:
+        partial += f" {reran} tasks that first failed were run again after a code change."
     report = "\n\n".join([
         f"# Eval results\n\nAgent: {agent}. Date: {date.today()}.{partial} Latency is measured in-process and excludes "
         "network time to the app and waits for provider rate limits.",

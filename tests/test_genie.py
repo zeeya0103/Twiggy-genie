@@ -100,3 +100,17 @@ def test_ways_of_stating_an_allergy(text, allergens):
 def test_veg_request_from_a_non_veg_user_is_respected():
     assert parse.diet_in("veg dinner please") == "veg"
     assert parse.diet_in("non veg dinner") is None
+
+
+@pytest.mark.parametrize("script,expected", [
+    (["", "What would you like to eat?"], "What would you like to eat?"),
+    (["", "", ""], "Could you rephrase?"),
+])
+def test_blank_model_reply_is_retried_and_never_shown(tmp_path, monkeypatch, script, expected):
+    monkeypatch.setattr(config, "LLM_API_KEY", "test")
+    monkeypatch.setattr(config, "LLM_MODEL", "fake")
+    api._hits.clear()
+    llm = FakeLLM(script)
+    with TestClient(create_app(f"sqlite:///{tmp_path}/blank.db", llm_transport=llm)) as client:
+        reply, _ = Person(client, city="Bengaluru").chat("something nice")
+        assert expected in reply and llm.script == []
