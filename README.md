@@ -144,3 +144,8 @@ helped, and the bug was found by reading the code, not proven to be the cause of
 - Allergen safety relies on the dataset's labels, with a dish-name check as backup.
 - Voice needs a browser with the Web Speech API (Chrome or Edge).
 - Group ordering and weather suggestions are not built.
+## Latest LLM eval, 27 Dec 2026
+
+Groq openai/gpt-oss-120b, 25 of 40 sample intents: 19/25 passed (76%), 0 constraint violations, 5.08 tool calls per task, latency p50 6.4 s and p95 14.6 s, cost $0 on the free tier. These replace any earlier LLM figures above.
+
+Failed intents: 3, 5, 7, 9, 14, 16 (no order preview). Cause found: blank model replies, seen when the provider rejected null tool arguments. A retry was added. Only intent 3 was rerun afterwards, and it still failed.
